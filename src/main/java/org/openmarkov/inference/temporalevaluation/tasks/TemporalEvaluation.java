@@ -1,4 +1,4 @@
-package org.openmarkov.inference.variableElimination.tasks;
+package org.openmarkov.inference.temporalevaluation.tasks;
 
 import org.openmarkov.core.exception.*;
 import org.openmarkov.core.inference.BasicOperations;
@@ -15,19 +15,20 @@ import org.openmarkov.core.model.network.constraint.OnlyAtemporalVariables;
 import org.openmarkov.core.model.network.potential.Potential;
 import org.openmarkov.core.model.network.potential.TablePotential;
 import org.openmarkov.inference.variableElimination.VariableEliminationCore;
+import org.openmarkov.inference.variableElimination.tasks.VariableElimination;
 
 import java.util.ArrayList;
 import java.util.List;
 
-public class VETemporalEvaluation extends VariableElimination {
+public class TemporalEvaluation extends VariableElimination {
 
 	private VariableEliminationCore variableEliminationCore = null;
 
 	// Classified potentials
-	private List<List<TablePotential>> utilityPotentialBySlice = null;
-	private List<List<TablePotential>> probabilityPotentialBySlice = null;
-	private List<TablePotential> utilityPotentialAtemporal = null;
-	private List<TablePotential> probabilityPotentialAtemporal = null;
+	private List<List<TablePotential>> utilityPotentialBySlice;
+	private List<List<TablePotential>> probabilityPotentialBySlice;
+	private List<TablePotential> utilityPotentialAtemporal;
+	private List<TablePotential> probabilityPotentialAtemporal;
 
 	// Resulting utilities
 	private List<TablePotential> utilityPotentialsPerSlice = null;
@@ -35,22 +36,17 @@ public class VETemporalEvaluation extends VariableElimination {
 
 	private boolean isUnicriterion;
 
-	private EvidenceCase preResolutionEvidence;
-	private List<Variable> conditioningVariables;
 	private boolean isTemporal;
 
 	/**
 	 * @param network               Probabilistic network to be resolved
-	 * @param preResolutionEvidence Pre-resolution evidence
 	 * @throws NotEvaluableNetworkException  Constructor
 	 * @throws UnexpectedInferenceException
 	 * @throws IncompatibleEvidenceException
 	 */
-	public VETemporalEvaluation(ProbNet network, EvidenceCase preResolutionEvidence,
-			List<Variable> conditionningVariables)
-			throws NotEvaluableNetworkException, IncompatibleEvidenceException, UnexpectedInferenceException {
+	public TemporalEvaluation(ProbNet network)
+			throws NotEvaluableNetworkException {
 		super(network);
-		this.pNESupport = this.probNet.getPNESupport();
 		int numberOfSlices = probNet.getInferenceOptions().getTemporalOptions().getNumberOfSlices();
 
 		this.utilityPotentialBySlice = new ArrayList<>();
@@ -64,22 +60,17 @@ public class VETemporalEvaluation extends VariableElimination {
 			this.probabilityPotentialBySlice.add(new ArrayList<TablePotential>());
 		}
 
-		// Setting up the evidence.
-		setPreResolutionEvidence(preResolutionEvidence);
-
-		//If there are no conditioning variables, it will setup to an empty array
-		if (conditionningVariables == null) {
-			conditionningVariables = new ArrayList<>();
-		}
 		// This analysis only works conditioning on decisions (global analysis is not allowed)
-		conditionningVariables.addAll(probNet.getVariables(NodeType.DECISION));
-		setConditioningVariables(conditionningVariables);
+		getConditioningVariables().addAll(probNet.getVariables(NodeType.DECISION));
 
 		// pre-process steps
-		isTemporal = !probNet.hasConstraint(OnlyAtemporalVariables.class);
+		this.isTemporal = !probNet.hasConstraint(OnlyAtemporalVariables.class);
 		this.isUnicriterion = probNet.getInferenceOptions().getMultiCriteriaOptions().getMulticriteriaType()
 				.equals(MulticriteriaOptions.Type.UNICRITERION);
 
+	}
+
+	public void resolve () throws UnexpectedInferenceException, NotEvaluableNetworkException {
 		System.out.println("Expanding");
 		// Expand network
 		probNet = TaskUtilities.expandNetwork(probNet, isTemporal);
@@ -112,7 +103,7 @@ public class VETemporalEvaluation extends VariableElimination {
 		}
 		System.out.println("Evaluating");
 		// Evaluate the network
-		evaluateNetwork(probNet, getPreResolutionEvidence());
+		evaluateNetwork(probNet);
 	}
 
 	/**
@@ -172,12 +163,11 @@ public class VETemporalEvaluation extends VariableElimination {
 	 * This method evaluates the network
 	 *
 	 * @param probNet
-	 * @param evidenceCase
 	 * @throws UnexpectedInferenceException
 	 * @throws NotEvaluableNetworkException
 	 */
-	public void evaluateNetwork(ProbNet probNet, EvidenceCase evidenceCase)
-			throws UnexpectedInferenceException, NotEvaluableNetworkException {
+	public void evaluateNetwork(ProbNet probNet)
+			throws UnexpectedInferenceException {
 		utilityPotentialsPerSlice = new ArrayList<>();
 		int numberOfSlices = probNet.getInferenceOptions().getTemporalOptions().getNumberOfSlices();
 
@@ -263,17 +253,23 @@ public class VETemporalEvaluation extends VariableElimination {
 	}
 
 	// ------- GETTERS (TO OBTAIN THE RESULTS OF THE ANALYSIS) -----
-	public List<TablePotential> getUtilityPotentialsPerSlice() {
+	public List<TablePotential> getUtilityPotentialsPerSlice()
+			throws UnexpectedInferenceException, NotEvaluableNetworkException {
+		if (utilityPotentialsPerSlice.isEmpty()) {
+			resolve();
+		}
 		return utilityPotentialsPerSlice;
 	}
 
-	public TablePotential getAtemporalUtility() {
+	public TablePotential getAtemporalUtility() throws UnexpectedInferenceException, NotEvaluableNetworkException {
+		if (atemporalUtility == null) {
+			resolve();
+		}
 		return atemporalUtility;
 	}
+//
+//	public ProbNet getProbNet() {
+//		return probNet;
+//	}
 
-	public ProbNet getProbNet() {
-		return probNet;
-	}
-
-	// ------- METHODS COPIED FROM VERESOLUTION TASK -----
 }
