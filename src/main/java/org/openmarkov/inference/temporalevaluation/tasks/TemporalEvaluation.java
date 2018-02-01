@@ -1,4 +1,4 @@
-package org.openmarkov.inference.temporalevaluation;
+package org.openmarkov.inference.temporalevaluation.tasks;
 
 import org.openmarkov.core.exception.*;
 import org.openmarkov.core.inference.BasicOperations;
@@ -25,10 +25,10 @@ public class TemporalEvaluation extends VariableElimination {
 	private VariableEliminationCore variableEliminationCore = null;
 
 	// Classified potentials
-	private List<List<TablePotential>> utilityPotentialBySlice = null;
-	private List<List<TablePotential>> probabilityPotentialBySlice = null;
-	private List<TablePotential> utilityPotentialAtemporal = null;
-	private List<TablePotential> probabilityPotentialAtemporal = null;
+	private List<List<TablePotential>> utilityPotentialBySlice;
+	private List<List<TablePotential>> probabilityPotentialBySlice;
+	private List<TablePotential> utilityPotentialAtemporal;
+	private List<TablePotential> probabilityPotentialAtemporal;
 
 	// Resulting utilities
 	private List<TablePotential> utilityPotentialsPerSlice = null;
@@ -36,8 +36,6 @@ public class TemporalEvaluation extends VariableElimination {
 
 	private boolean isUnicriterion;
 
-	private EvidenceCase preResolutionEvidence;
-	private List<Variable> conditioningVariables;
 	private boolean isTemporal;
 
 	/**
@@ -49,7 +47,6 @@ public class TemporalEvaluation extends VariableElimination {
 	public TemporalEvaluation(ProbNet network)
 			throws NotEvaluableNetworkException {
 		super(network);
-		this.pNESupport = this.probNet.getPNESupport();
 		int numberOfSlices = probNet.getInferenceOptions().getTemporalOptions().getNumberOfSlices();
 
 		this.utilityPotentialBySlice = new ArrayList<>();
@@ -63,13 +60,17 @@ public class TemporalEvaluation extends VariableElimination {
 			this.probabilityPotentialBySlice.add(new ArrayList<TablePotential>());
 		}
 
+		// This analysis only works conditioning on decisions (global analysis is not allowed)
+		getConditioningVariables().addAll(probNet.getVariables(NodeType.DECISION));
+
 		// pre-process steps
 		this.isTemporal = !probNet.hasConstraint(OnlyAtemporalVariables.class);
 		this.isUnicriterion = probNet.getInferenceOptions().getMultiCriteriaOptions().getMulticriteriaType()
 				.equals(MulticriteriaOptions.Type.UNICRITERION);
+
 	}
 
-	private void resolve() throws UnexpectedInferenceException, NotEvaluableNetworkException {
+	public void resolve() throws UnexpectedInferenceException, NotEvaluableNetworkException {
 		System.out.println("Expanding");
 		// Expand network
 		probNet = TaskUtilities.expandNetwork(probNet, isTemporal);
@@ -102,7 +103,7 @@ public class TemporalEvaluation extends VariableElimination {
 		}
 		System.out.println("Evaluating");
 		// Evaluate the network
-		evaluateNetwork(probNet, getPreResolutionEvidence());
+		evaluateNetwork(probNet);
 	}
 
 	/**
@@ -162,12 +163,11 @@ public class TemporalEvaluation extends VariableElimination {
 	 * This method evaluates the network
 	 *
 	 * @param probNet
-	 * @param evidenceCase
 	 * @throws UnexpectedInferenceException
 	 * @throws NotEvaluableNetworkException
 	 */
-	public void evaluateNetwork(ProbNet probNet, EvidenceCase evidenceCase)
-			throws UnexpectedInferenceException, NotEvaluableNetworkException {
+	public void evaluateNetwork(ProbNet probNet)
+			throws UnexpectedInferenceException {
 		utilityPotentialsPerSlice = new ArrayList<>();
 		int numberOfSlices = probNet.getInferenceOptions().getTemporalOptions().getNumberOfSlices();
 
@@ -253,8 +253,9 @@ public class TemporalEvaluation extends VariableElimination {
 	}
 
 	// ------- GETTERS (TO OBTAIN THE RESULTS OF THE ANALYSIS) -----
-	public List<TablePotential> getUtilityPotentialsPerSlice() throws UnexpectedInferenceException, NotEvaluableNetworkException {
-		if (utilityPotentialAtemporal.isEmpty()) {
+	public List<TablePotential> getUtilityPotentialsPerSlice()
+			throws UnexpectedInferenceException, NotEvaluableNetworkException {
+		if (utilityPotentialsPerSlice.isEmpty()) {
 			resolve();
 		}
 		return utilityPotentialsPerSlice;
@@ -266,10 +267,9 @@ public class TemporalEvaluation extends VariableElimination {
 		}
 		return atemporalUtility;
 	}
+//
+//	public ProbNet getProbNet() {
+//		return probNet;
+//	}
 
-	public ProbNet getProbNet() {
-		return probNet;
-	}
-
-	// ------- METHODS COPIED FROM VERESOLUTION TASK -----
 }
