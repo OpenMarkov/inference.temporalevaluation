@@ -7,12 +7,14 @@
 
 package org.openmarkov.inference.temporalevaluation.tasks;
 
-import org.openmarkov.core.exception.*;
-import org.openmarkov.core.inference.BasicOperations;
+import org.openmarkov.core.exception.IncompatibleEvidenceException;
+import org.openmarkov.core.exception.NonProjectablePotentialException;
+import org.openmarkov.core.exception.NotEvaluableNetworkException;
+import org.openmarkov.core.exception.UnexpectedInferenceException;
+import org.openmarkov.core.exception.WrongCriterionException;
 import org.openmarkov.core.inference.InferenceOptions;
 import org.openmarkov.core.inference.MulticriteriaOptions;
 import org.openmarkov.core.inference.heuristic.EliminationHeuristic;
-import org.openmarkov.core.inference.heuristic.HeuristicFactory;
 import org.openmarkov.core.inference.tasks.TaskUtilities;
 import org.openmarkov.core.model.network.EvidenceCase;
 import org.openmarkov.core.model.network.NodeType;
@@ -46,13 +48,12 @@ public class TemporalEvaluation extends VariableElimination {
 	private boolean isTemporal;
 
 	/**
-	 * @param network               Probabilistic network to be resolved
+	 * @param network Probabilistic network to be resolved
 	 * @throws NotEvaluableNetworkException  Constructor
 	 * @throws UnexpectedInferenceException
 	 * @throws IncompatibleEvidenceException
 	 */
-	public TemporalEvaluation(ProbNet network)
-			throws NotEvaluableNetworkException {
+	public TemporalEvaluation(ProbNet network) throws NotEvaluableNetworkException {
 		super(network);
 		int numberOfSlices = probNet.getInferenceOptions().getTemporalOptions().getNumberOfSlices();
 
@@ -173,8 +174,7 @@ public class TemporalEvaluation extends VariableElimination {
 	 * @throws UnexpectedInferenceException
 	 * @throws NotEvaluableNetworkException
 	 */
-	public void evaluateNetwork(ProbNet probNet)
-			throws UnexpectedInferenceException {
+	public void evaluateNetwork(ProbNet probNet) throws UnexpectedInferenceException {
 		utilityPotentialsPerSlice = new ArrayList<>();
 		int numberOfSlices = probNet.getInferenceOptions().getTemporalOptions().getNumberOfSlices();
 
@@ -274,9 +274,9 @@ public class TemporalEvaluation extends VariableElimination {
 		}
 		return atemporalUtility;
 	}
-//
-//	public ProbNet getProbNet() {
-//		return probNet;
-//	}
+	//
+	//	public ProbNet getProbNet() {
+	//		return probNet;
+	//	}
 
 }
