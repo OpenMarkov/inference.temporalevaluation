@@ -55,7 +55,7 @@ public class TemporalEvaluation extends VariableElimination {
 	 */
 	public TemporalEvaluation(ProbNet network) throws NotEvaluableNetworkException {
 		super(network);
-		int numberOfSlices = probNet.getInferenceOptions().getTemporalOptions().getNumberOfSlices();
+		int numberOfSlices = probNet.getInferenceOptions().getTemporalOptions().getHorizon();
 
 		this.utilityPotentialBySlice = new ArrayList<>();
 		this.probabilityPotentialBySlice = new ArrayList<>();
@@ -176,7 +176,7 @@ public class TemporalEvaluation extends VariableElimination {
 	 */
 	public void evaluateNetwork(ProbNet probNet) throws UnexpectedInferenceException {
 		utilityPotentialsPerSlice = new ArrayList<>();
-		int numberOfSlices = probNet.getInferenceOptions().getTemporalOptions().getNumberOfSlices();
+		int numberOfSlices = probNet.getInferenceOptions().getTemporalOptions().getHorizon();
 
 		// First we evaluate the atemporal part of the network, for that we build a Markov network with atemporal
 		// probability potentials.
