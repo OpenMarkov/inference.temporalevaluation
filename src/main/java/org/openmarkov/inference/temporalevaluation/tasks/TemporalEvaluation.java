@@ -99,9 +99,9 @@ public class TemporalEvaluation extends VariableElimination {
 		// Discretize non-observed numeric variables
 		probNet = TaskUtilities.discretizeNonObservedNumericVariables(probNet, getPreResolutionEvidence());
 
-		System.out.println("Removing super-value nodes");
-		// Remove super-value nodes (it's temporal disabled)
-		probNet = TaskUtilities.removeSuperValueNodes(probNet, getPreResolutionEvidence());
+		System.out.println("Absorb intermediate numeric nodes");
+		// Absorb intermediate numeric nodes
+		probNet = TaskUtilities.absorbAllIntermediateNumericNodes(probNet, getPreResolutionEvidence());
 		System.out.println("Projecting and classifying");
 		// Project and classify potentials
 		try {
