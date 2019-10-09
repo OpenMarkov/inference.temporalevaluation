@@ -7,6 +7,7 @@
 
 package org.openmarkov.inference.temporalevaluation.tasks;
 
+import org.apache.logging.log4j.LogManager;
 import org.openmarkov.core.exception.IncompatibleEvidenceException;
 import org.openmarkov.core.exception.NonProjectablePotentialException;
 import org.openmarkov.core.exception.NotEvaluableNetworkException;
@@ -50,8 +51,6 @@ public class TemporalEvaluation extends VariableElimination {
 	/**
 	 * @param network Probabilistic network to be resolved
 	 * @throws NotEvaluableNetworkException  Constructor
-	 * @throws UnexpectedInferenceException
-	 * @throws IncompatibleEvidenceException
 	 */
 	public TemporalEvaluation(ProbNet network) throws NotEvaluableNetworkException {
 		super(network);
@@ -64,8 +63,8 @@ public class TemporalEvaluation extends VariableElimination {
 
 		// Initialize the arrays for temporal utilities and probabilities
 		for (int i = 0; i <= numberOfSlices; i++) {
-			this.utilityPotentialBySlice.add(new ArrayList<TablePotential>());
-			this.probabilityPotentialBySlice.add(new ArrayList<TablePotential>());
+			this.utilityPotentialBySlice.add(new ArrayList<>());
+			this.probabilityPotentialBySlice.add(new ArrayList<>());
 		}
 
 		// This analysis only works conditioning on decisions (global analysis is not allowed)
@@ -78,38 +77,38 @@ public class TemporalEvaluation extends VariableElimination {
 
 	}
 
-	public void resolve() throws UnexpectedInferenceException, NotEvaluableNetworkException {
-		System.out.println("Expanding");
+	public void resolve() throws UnexpectedInferenceException {
+		LogManager.getLogger().debug("Expanding");
 		// Expand network
 		probNet = TaskUtilities.expandNetwork(probNet, isTemporal);
-		System.out.println("Extending pre-resolution evidence");
+		LogManager.getLogger().debug("Extending pre-resolution evidence");
 		// Extend pre-resolution evidence
 		probNet = TaskUtilities.extendPreResolutionEvidence(probNet, getPreResolutionEvidence());
-		System.out.println("Applying discounts");
+		LogManager.getLogger().debug("Applying discounts");
 		// Apply discounts
 		probNet = TaskUtilities.applyDiscounts(probNet, isTemporal);
-		System.out.println("Scaling");
+		LogManager.getLogger().debug("Scaling");
 		// Scale utilities for unicriterion or cost-effectiveness
 		if (isUnicriterion) {
 			probNet = TaskUtilities.scaleUtilitiesUnicriterion(probNet);
 		} else {
 			probNet = TaskUtilities.scaleUtilitiesCostEffectiveness(probNet);
 		}
-		System.out.println("Discretizing non-observerd numeric variables");
+		LogManager.getLogger().debug("Discretizing non-observerd numeric variables");
 		// Discretize non-observed numeric variables
 		probNet = TaskUtilities.discretizeNonObservedNumericVariables(probNet, getPreResolutionEvidence());
 
-		System.out.println("Absorb intermediate numeric nodes");
+		LogManager.getLogger().debug("Absorb intermediate numeric nodes");
 		// Absorb intermediate numeric nodes
 		probNet = TaskUtilities.absorbAllIntermediateNumericNodes(probNet, getPreResolutionEvidence());
-		System.out.println("Projecting and classifying");
+		LogManager.getLogger().debug("Projecting and classifying");
 		// Project and classify potentials
 		try {
 			tableProjectAndClassifyPotentials(probNet, getPreResolutionEvidence());
 		} catch (NonProjectablePotentialException | WrongCriterionException e) {
-			e.printStackTrace();
+			LogManager.getLogger().error(e);
 		}
-		System.out.println("Evaluating");
+		LogManager.getLogger().debug("Evaluating");
 		// Evaluate the network
 		evaluateNetwork(probNet);
 	}
@@ -262,7 +261,7 @@ public class TemporalEvaluation extends VariableElimination {
 	// ------- GETTERS (TO OBTAIN THE RESULTS OF THE ANALYSIS) -----
 	public List<TablePotential> getUtilityPotentialsPerSlice()
 			throws UnexpectedInferenceException, NotEvaluableNetworkException {
-		if (utilityPotentialsPerSlice.isEmpty()) {
+		if (utilityPotentialsPerSlice == null || utilityPotentialsPerSlice.isEmpty()) {
 			resolve();
 		}
 		return utilityPotentialsPerSlice;
