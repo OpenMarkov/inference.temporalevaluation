@@ -118,9 +118,8 @@ public class TemporalEvaluation extends VariableElimination {
 	 * Temporal or atemporal potentials and if they are utility or probability potentials.
 	 *
 	 * @param evidenceCase Evidence in that the potentials will be projected
-	 * @return The potentials of the network projected on the evidence
-	 * @throws NonProjectablePotentialException
-	 * @throws WrongCriterionException
+	 * @throws NonProjectablePotentialException NonProjectablePotentialException
+	 * @throws WrongCriterionException WrongCriterionException
 	 */
 	public void tableProjectAndClassifyPotentials(ProbNet probNet, EvidenceCase evidenceCase)
 			throws NonProjectablePotentialException, WrongCriterionException {
@@ -169,9 +168,8 @@ public class TemporalEvaluation extends VariableElimination {
 	/**
 	 * This method evaluates the network
 	 *
-	 * @param probNet
-	 * @throws UnexpectedInferenceException
-	 * @throws NotEvaluableNetworkException
+	 * @param probNet Network
+	 * @throws UnexpectedInferenceException UnexpectedInferenceException
 	 */
 	public void evaluateNetwork(ProbNet probNet) throws UnexpectedInferenceException {
 		utilityPotentialsPerSlice = new ArrayList<>();
