@@ -256,7 +256,7 @@ public class MIDTemporalEvolution extends VariableElimination implements Tempora
      * Sets conditioning variable.
      */
     private void commonPreprocessing () throws ImposedPoliciesException {
-        checkDecision(probNet);
+        checkDecision(probNet, probNet.getNode(conditioningDecision));
         setConditioningVariables(Collections.singletonList(conditioningDecision));
 
         //Removing not needed utility nodes
@@ -377,11 +377,11 @@ public class MIDTemporalEvolution extends VariableElimination implements Tempora
      * @param network MID to which the variable to be displayed belongs
      * @throws NotEvaluableNetworkException if there is a decision node without policy excepting conditioningDecision
      */
-    public void checkDecision(ProbNet network) throws ImposedPoliciesException {
+    public static void checkDecision(ProbNet network,Node conditioningDecision) throws ImposedPoliciesException {
         //Only one decision node without policy;
         if (conditioningDecision!=null) {
             List<Node> nodesWithPolicy = network.getNodes(NodeType.DECISION);
-            nodesWithPolicy.remove(probNet.getNode( conditioningDecision));
+            nodesWithPolicy.remove(conditioningDecision);
             //FIXME What happens when the exception is raised?
             if (nodesWithPolicy.stream().anyMatch(node -> !node.hasPolicy()))
                 throw new ImposedPoliciesException("There is at least one decision node other than " + conditioningDecision.getName() + "without policy.");
