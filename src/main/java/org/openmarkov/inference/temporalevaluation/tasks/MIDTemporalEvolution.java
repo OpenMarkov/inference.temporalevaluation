@@ -667,7 +667,6 @@ public class MIDTemporalEvolution extends VariableElimination implements Tempora
         this.decisionCriterion = decisionCriterion;
     }
 
-    //end cmyago
 
 
 }
