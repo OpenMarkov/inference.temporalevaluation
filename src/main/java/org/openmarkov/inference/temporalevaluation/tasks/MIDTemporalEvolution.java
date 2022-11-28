@@ -31,44 +31,24 @@ import java.util.stream.Collectors;
  * 14/10/2022 - conditioning to only one decision. The other decisions need to have a policy associated. FIXME Currently crashes when there is no decision
  * 15/10/2022 - Unicriterion and CE
  * 14/10/2022 - 04/11/2022 changes respecting TemporalEvaluation:
- *    1. Implements TemporalEvolution interface.
- *    2. Evaluate method split in methods for clarity and avoiding code repetition.
- *    3. Several constructors for testing and one variable vs a list of nodes.
- *    4. Deletes not needed utility nodes.
- *    5. conditioningVariables only contains the decision node without policy.
- *    6. Computes aggregated utility temporal evolution.
- *    7. Only allows zero/one decision node without policy (TODO check a network without decison node).
- *    8. Addresses the possibility of having temporal nodes sequences with first slice is not zero.
- *    9. Change decision nodes with policies to change nodes (TaskUtilities#impossePolicies)
- *    10. Obtaining discounted and non discounted values
- *
+ * 1. Implements TemporalEvolution interface.
+ * 2. Evaluate method split in methods for clarity and avoiding code repetition.
+ * 3. Several constructors for testing and one variable vs a list of nodes.
+ * 4. Deletes not needed utility nodes.
+ * 5. conditioningVariables only contains the decision node without policy.
+ * 6. Computes aggregated utility temporal evolution.
+ * 7. Only allows zero/one decision node without policy (TODO check a network without decison node).
+ * 8. Addresses the possibility of having temporal nodes sequences with first slice is not zero.
+ * 9. Change decision nodes with policies to change nodes (TaskUtilities#impossePolicies)
+ * 10. Obtaining discounted and non discounted values
  * 03/11/2022 TODO test cycles, units
- * @author  cmyago
- * @version 1.0 04/11/2022
+ * @author cmyago
+ * @version 1.1 17/11/2022 - javadoc added; changes for working with projected utility potentials; set as progress monitor source; discounting process reworked
  */
 public class MIDTemporalEvolution extends VariableElimination implements TemporalEvolution {
+    public static final String AGGREGATED = "Aggregated";
 
-   //copied from TemporalEvaluation
-
-    // Classified potentials
-    protected List<List<TablePotential>> utilityPotentialBySlice;
-    protected List<List<TablePotential>> probabilityPotentialBySlice;
-    protected List<TablePotential> utilityPotentialAtemporal;
-    protected List<TablePotential> probabilityPotentialAtemporal;
-
-    /**
-     * Atemporal values for @code{#temporalVariable} after evaluating @code{#probNet}.
-     */
-    protected TablePotential atemporalUtility = null;
-
-    /**
-     * True if @code{#probNet} has @link{MulticriteriaOptions.Type#UNICRITERION}.
-     */
-    protected boolean isUnicriterion;
-
-    //End copied
-
-
+    //copied from TemporalEvaluation
 
     /**
      * Posterior probabilities from the probabilistic and utility temporal variable sequence. Scale not applied
@@ -76,18 +56,31 @@ public class MIDTemporalEvolution extends VariableElimination implements Tempora
      * <Variable,TablePotential> because of "HashMap<Variable, TablePotential> TemporalEvolution#getTemporalEvolution"
      */
     private final HashMap<Variable, TablePotential> posteriorValues = new HashMap<>();
-
     /**
      * Posterior probabilities from the probabilistic and utility temporal variable sequence when discount is applied. For utility nodes
      * <V[0],TP_0>, <V[1],TP_1>...
      * <Variable,TablePotential> because of "HashMap<Variable, TablePotential> TemporalEvolution#getTemporalEvolutionWithDiscount"
      */
     private final HashMap<Variable, TablePotential> discountedPosteriorValues = new HashMap<>();
+    // Classified potentials
+    protected List<List<TablePotential>> utilityPotentialBySlice;
+    protected List<List<TablePotential>> probabilityPotentialBySlice;
+    protected List<TablePotential> utilityPotentialAtemporal;
+    protected List<TablePotential> probabilityPotentialAtemporal;
 
+    //End copied
+    /**
+     * Atemporal values for @code{#temporalVariable} after evaluating @code{#probNet}.
+     */
+    protected TablePotential atemporalUtility = null;
+    /**
+     * True if @code{#probNet} has @link{MulticriteriaOptions.Type#UNICRITERION}.
+     */
+    protected boolean isUnicriterion;
     /**
      * Criterion for computing @link{#discountedPosteriorValues}
      */
-    private Criterion decisionCriterion= null;
+    private Criterion decisionCriterion = null;
 
     /**
      * Cycles to be calculated; for testing changing the number of analysed cycles without changing .pgmx
@@ -107,7 +100,6 @@ public class MIDTemporalEvolution extends VariableElimination implements Tempora
     private List<Node> aggregatedUtilities;
 
 
-
     /**
      * True if the variable is contained in a utility node
      */
@@ -122,11 +114,12 @@ public class MIDTemporalEvolution extends VariableElimination implements Tempora
     /**
      * First slice in which the temporal variable sequence appears. Not necessary when having aggregated values.
      */
-    private int firstSlice=0;
+    private int firstSlice = 0;
 
 
     /**
      * Creates a MIDTemporalEvolution object
+     *
      * @param probNet network to be evaluated
      * @throws NotEvaluableNetworkException when there are no temporal variables
      */
@@ -134,7 +127,8 @@ public class MIDTemporalEvolution extends VariableElimination implements Tempora
         //ProbNet is copied in class InferenceAlgorithm
         //All decision nodes are added to conditioning variables
         super(probNet);
-        if (probNet.hasConstraint(OnlyAtemporalVariables.class)) throw new NotEvaluableNetworkException(temporalVariable.getBaseName() + "is not temporal. Check message window for further information.");
+        if (probNet.hasConstraint(OnlyAtemporalVariables.class))
+            throw new NotEvaluableNetworkException(temporalVariable.getBaseName() + "is not temporal. Check message window for further information.");
         //copied from TemporalEvaluation
         int numberOfSlices = probNet.getInferenceOptions().getTemporalOptions().getHorizon();
 
@@ -149,7 +143,7 @@ public class MIDTemporalEvolution extends VariableElimination implements Tempora
             this.probabilityPotentialBySlice.add(new ArrayList<>());
         }
 
-//end copied
+        //end copied
         numSlices = probNet.getInferenceOptions().getTemporalOptions().getHorizon();
     }
 
@@ -157,7 +151,7 @@ public class MIDTemporalEvolution extends VariableElimination implements Tempora
      * 11/10/2022 - one conditioning decision; the rest of the decision nodes with policies
      * FIXME - global analysis; node without policies;
      * This constructor may be used for aggregation of temporal variables
-     * @param probNet              probNet containing temporalVariable
+     * @param probNet probNet containing temporalVariable
      * @throws NotEvaluableNetworkException
      */
     public MIDTemporalEvolution(ProbNet probNet, Variable temporalVariable) throws NotEvaluableNetworkException, NodeNotFoundException {
@@ -166,12 +160,11 @@ public class MIDTemporalEvolution extends VariableElimination implements Tempora
         this(probNet);
 
         //Gets the first slice in which temporalVariable sequence is defined
-        firstSlice = getFirstSlice(temporalVariable,probNet);
-        this.temporalVariable = probNet.getVariable(temporalVariable.getBaseName(),firstSlice);
-
+        firstSlice = getFirstSlice(temporalVariable, probNet);
+        this.temporalVariable = probNet.getVariable(temporalVariable.getBaseName(), firstSlice);
         //probNet IS COPIED in class InferenceAlgorithm to field probNet
         isUtility = this.probNet.getNode(temporalVariable).getNodeType() == NodeType.UTILITY;
-        if (isUtility)  this.decisionCriterion = temporalVariable.getDecisionCriterion();
+        if (isUtility) this.decisionCriterion = temporalVariable.getDecisionCriterion();
         //One node temporal evolution is made with unicriterion analysis
         forceUnicriterion();
     }
@@ -179,42 +172,55 @@ public class MIDTemporalEvolution extends VariableElimination implements Tempora
     public MIDTemporalEvolution(ProbNet probNet, Variable temporalVariable, int numSlices) throws NotEvaluableNetworkException, NodeNotFoundException {
         //ProbNet is copied in class InferenceAlgorithm
         //All decision nodes are added to conditioning variables
-        this(probNet,temporalVariable);
+        this(probNet, temporalVariable);
         this.numSlices = numSlices;
 
 
     }
 
-     public MIDTemporalEvolution(ProbNet originalProbNet, List<Node> aggregatedUtilities) throws NotEvaluableNetworkException, NodeNotFoundException {
+    public MIDTemporalEvolution(ProbNet originalProbNet, List<Node> aggregatedUtilities) throws NotEvaluableNetworkException {
         //ProbNet is copied in class InferenceAlgorithm
         //All decision nodes are added to conditioning variables
         this(originalProbNet);
         this.isUnicriterion = probNet.getInferenceOptions().getMultiCriteriaOptions().getMulticriteriaType()
-                 .equals(MulticriteriaOptions.Type.UNICRITERION);
+                .equals(MulticriteriaOptions.Type.UNICRITERION);
 
         List<String> aggregatedUtilitiesNames = aggregatedUtilities.stream().map(Node::getName).collect(Collectors.toList());
         this.aggregatedUtilities = this.probNet.getNodes(NodeType.UTILITY);
-        this.aggregatedUtilities.removeIf(node->!aggregatedUtilitiesNames.contains(node.getName()));
+        this.aggregatedUtilities.removeIf(node -> !aggregatedUtilitiesNames.contains(node.getName()));
         this.isUtility = true;
-     }
-
-
-    public MIDTemporalEvolution(ProbNet probNet, List<Node> aggregatedUtilities, int numSlices) throws NotEvaluableNetworkException, NodeNotFoundException {
-        this(probNet,aggregatedUtilities);
-        this.numSlices = numSlices;
     }
 
 
+    public MIDTemporalEvolution(ProbNet probNet, List<Node> aggregatedUtilities, int numSlices) throws NotEvaluableNetworkException, NodeNotFoundException {
+        this(probNet, aggregatedUtilities);
+        this.numSlices = numSlices;
+    }
 
+    /**
+     * Checks if the MID to which the variable to be displayed belongs has all decision nodes with policies excepting conditioningDedision.
+     * If the analysis is global conditioningDecision is null and this is not applicable.
+     * @param network MID to which the variable to be displayed belongs
+     */
+    public static void checkDecision(ProbNet network, Node conditioningDecision) throws ImposedPoliciesException {
+        //Only one decision node without policy;
+        if (conditioningDecision != null) {
+            List<Node> nodesWithPolicy = network.getNodes(NodeType.DECISION);
+            nodesWithPolicy.remove(conditioningDecision);
+            //FIXME What happens when the exception is raised?
+            if (nodesWithPolicy.stream().anyMatch(node -> !node.hasPolicy()))
+                throw new ImposedPoliciesException("There is at least one decision node other than " + conditioningDecision.getName() + "without policy.");
+        }
+    }
 
     //Methods from TemporalEvolution interface
     @Override
-    public HashMap<Variable, TablePotential> getTemporalEvolution () {
-        if (posteriorValues.isEmpty() ) {
+    public HashMap<Variable, TablePotential> getTemporalEvolution() {
+        if (posteriorValues.isEmpty()) {
             try {
                 resolve();
             } catch (UnexpectedInferenceException | NonProjectablePotentialException | WrongCriterionException |
-                     NodeNotFoundException | NormalizeNullVectorException |ImposedPoliciesException e) {
+                     NodeNotFoundException | NormalizeNullVectorException | ImposedPoliciesException e) {
                 throw new RuntimeException(e);
             }
         }
@@ -224,7 +230,16 @@ public class MIDTemporalEvolution extends VariableElimination implements Tempora
     @Override
     public HashMap<Variable, TablePotential> getTemporalEvolutionWithDiscount() {
         getTemporalEvolution();
+        if (decisionCriterion == null) throw new NullPointerException("Discounting not applicable here");
+        posteriorValues.entrySet().forEach(entry -> discountedPosteriorValues.put(entry.getKey(), applyDiscount(entry.getKey(), entry.getValue())));
         return discountedPosteriorValues;
+    }
+
+    @Override
+    public HashMap<Variable, TablePotential> getTemporalEvolutionWithDiscount(Criterion criterion) {
+        if (criterion == null) throw new NullPointerException("Discounting not applicable here");
+        this.decisionCriterion = criterion;
+        return getTemporalEvolutionWithDiscount();
     }
 
     @Override
@@ -232,30 +247,45 @@ public class MIDTemporalEvolution extends VariableElimination implements Tempora
         this.conditioningDecision = decisionSelected;
     }
 
+    //End TemporalEvolution interface
 
     @Override
-    public ProbNet getExpandedNetwork () {
+    public ProbNet getExpandedNetwork() {
         return probNet;
     }
 
-   //End TemporalEvolution interface
+    //end copied
 
-
+    //copied from TemporalEvaluation
+    @Override
+    public TablePotential getAtemporalUtility() {
+        if (atemporalUtility == null) {
+            try {
+                resolve();
+            } catch (UnexpectedInferenceException | NonProjectablePotentialException | WrongCriterionException |
+                     NodeNotFoundException | NormalizeNullVectorException | ImposedPoliciesException e) {
+                throw new RuntimeException(e);
+            }
+        }
+        return atemporalUtility;
+    }
 
     public void resolve() throws UnexpectedInferenceException, NonProjectablePotentialException, WrongCriterionException, NodeNotFoundException, NormalizeNullVectorException, ImposedPoliciesException {
         commonPreprocessing();
 
-            tableProjectAndClassifyPotentials(probNet, getPreResolutionEvidence());
-            evaluate();
+        tableProjectAndClassifyPotentials(probNet, getPreResolutionEvidence());
+        evaluate();
 
     }
+
+    //copied from TemporalEvaluation (tableProjectAndClassifyPotentials method)
 
     /**
      * Common preparation tasks before applying algorithm in all cases (one node probabilistic or utility and a list of nodes)
      * Check polities
      * Sets conditioning variable.
      */
-    private void commonPreprocessing () throws ImposedPoliciesException {
+    private void commonPreprocessing() throws ImposedPoliciesException {
         checkDecision(probNet, probNet.getNode(conditioningDecision));
         setConditioningVariables(Collections.singletonList(conditioningDecision));
 
@@ -266,11 +296,11 @@ public class MIDTemporalEvolution extends VariableElimination implements Tempora
               and does not remove the elements individually.
               Putting into a Set the elements to lookup makes the method faster O(1)
              */
-           List<Node> nodesToKeep = aggregatedUtilities;
-           if (nodesToKeep == null){
-               nodesToKeep = Collections.singletonList(probNet.getNode(temporalVariable));
-           }
-           utilityNodesToDelete.removeAll(nodesToKeep);
+            List<Node> nodesToKeep = aggregatedUtilities;
+            if (nodesToKeep == null) {
+                nodesToKeep = Collections.singletonList(probNet.getNode(temporalVariable));
+            }
+            utilityNodesToDelete.removeAll(nodesToKeep);
         }
         utilityNodesToDelete.forEach(utilityNode -> probNet.removeNode(utilityNode));
         this.probNet = TaskUtilities.expandNetwork(this.probNet, true);
@@ -293,12 +323,11 @@ public class MIDTemporalEvolution extends VariableElimination implements Tempora
 //            }
 //        }
         //This is for testing; when we can only test temporal evolution by doing a complete analysis
-        if ( (isUtility) && (!isUnicriterion)){
+        if ((isUtility) && (!isUnicriterion)) {
             probNet = TaskUtilities.applyDiscounts(probNet, true);
-                //Useful when evaluating the complete network. For testing.
-                probNet = TaskUtilities.scaleUtilitiesCostEffectiveness(probNet);
+            //Useful when evaluating the complete network. For testing.
+            probNet = TaskUtilities.scaleUtilitiesCostEffectiveness(probNet);
         }
-
 
 
 //		LogManager.getLogger().debug("Discretizing non-observerd numeric variables");
@@ -311,15 +340,15 @@ public class MIDTemporalEvolution extends VariableElimination implements Tempora
 //		LogManager.getLogger().debug("Projecting and classifying");
 
     }
+    //end copied
 
-    //Copied from TemporalEvaluation (tableProjectAndClassifyPotentials method)
     /**
      * This method project the potentials of the network and classifies the projected potentials by two criteria:
      * Temporal or atemporal potentials and if they are utility or probability potentials.
      *
      * @param evidenceCase Evidence in that the potentials will be projected
      * @throws NonProjectablePotentialException NonProjectablePotentialException
-     * @throws WrongCriterionException WrongCriterionException
+     * @throws WrongCriterionException          WrongCriterionException
      */
     public void tableProjectAndClassifyPotentials(ProbNet probNet, EvidenceCase evidenceCase)
             throws NonProjectablePotentialException, WrongCriterionException {
@@ -364,37 +393,13 @@ public class MIDTemporalEvolution extends VariableElimination implements Tempora
             }
         }
     }
-    //end copied
-
-
-
-
-
-
-    /**
-     * Checks if the MID to which the variable to be displayed belongs has all decision nodes with policies excepting conditioningDedision.
-     * If the analysis is global conditioningDecision is null and this is not applicable.
-     * @param network MID to which the variable to be displayed belongs
-     * @throws NotEvaluableNetworkException if there is a decision node without policy excepting conditioningDecision
-     */
-    public static void checkDecision(ProbNet network,Node conditioningDecision) throws ImposedPoliciesException {
-        //Only one decision node without policy;
-        if (conditioningDecision!=null) {
-            List<Node> nodesWithPolicy = network.getNodes(NodeType.DECISION);
-            nodesWithPolicy.remove(conditioningDecision);
-            //FIXME What happens when the exception is raised?
-            if (nodesWithPolicy.stream().anyMatch(node -> !node.hasPolicy()))
-                throw new ImposedPoliciesException("There is at least one decision node other than " + conditioningDecision.getName() + "without policy.");
-        }
-    }
-
-
 
     /**
      * First step of the evaluation algortihm: building and evaluating no temporal part of the network and the first slice.
+     *
      * @return the Markov network with the atemporal and first slice potentials to be evaluated
      */
-    private ProbNet buildAtemporalAndFirstSlice(){
+    private ProbNet buildAtemporalAndFirstSlice() {
         // With atemporal part analysed, we build then a markov network to analyse the first slice (slice zero)
         List<TablePotential> atemporalAndFirstSlicePotentials = new ArrayList<>();
         atemporalAndFirstSlicePotentials.addAll(probabilityPotentialBySlice.get(0));
@@ -404,9 +409,12 @@ public class MIDTemporalEvolution extends VariableElimination implements Tempora
 
     }
 
+
     /**
-     * Evaluates atemporal part of the MID
+     * Evaluates the timeless part of the MID <code>markovToEvaluate<code/>
+     *
      * @param markovToEvaluate - Markov ProbNet to be evaluated
+     * @throws UnexpectedInferenceException when inference cannot be performed
      */
     private void evaluateAtemporalNetwork(ProbNet markovToEvaluate) throws UnexpectedInferenceException {
         ProbNet markovForInference = markovToEvaluate.copy();
@@ -422,31 +430,37 @@ public class MIDTemporalEvolution extends VariableElimination implements Tempora
     }
 
 
-
     /**
+     * Computes the temporal evolution of <code>markovToEvaluate<code/> in time slice <code>slice<code/>
+     *
      * @param slice            slice to be evaluated
      * @param markovToEvaluate Markov ProbNet to be evaluated
-     * @throws NodeNotFoundException
-     * @throws UnexpectedInferenceException
-     * @throws NonProjectablePotentialException
-     * @throws WrongCriterionException
+     * @throws NodeNotFoundException            if @link{temporalVariable} doesn't belong to @link{probNet}
+     * @throws UnexpectedInferenceException     if the inference cannot be performed
+     * @throws NonProjectablePotentialException if a deterministic potential fails to be created
+     * @throws WrongCriterionException          if a deterministic potential fails to be created because the criterion is wrong
+     * @throws NormalizeNullVectorException     if a potential cannot be normalised
      */
-    private void evaluateSlice(int slice,  ProbNet markovToEvaluate) throws NodeNotFoundException, UnexpectedInferenceException, NonProjectablePotentialException, WrongCriterionException, NormalizeNullVectorException {
+    private void evaluateSlice(int slice, ProbNet markovToEvaluate) throws NodeNotFoundException, UnexpectedInferenceException, NonProjectablePotentialException, WrongCriterionException, NormalizeNullVectorException {
         ProbNet markovForInference = markovToEvaluate.copy();
         //Do variables change? I want to say a variable is removed and another added or it is only changed?. Supposing they not change
         List<Variable> variablesToEliminate = markovForInference.getChanceAndDecisionVariables();
         Variable temporalVariableSlice = null;
-        if ((aggregatedUtilities!=null)){
-            temporalVariableSlice = new Variable("Aggregated" );
+        if ((aggregatedUtilities != null)) {
+            temporalVariableSlice = new Variable(AGGREGATED);
             temporalVariableSlice.setTimeSlice(slice);
 
-        } else if ( firstSlice<=slice ){
+        } else if (firstSlice <= slice) {
             temporalVariableSlice = probNet.getVariable(temporalVariable.getBaseName(), slice);
         }
-        //If is probability it does nothing
-        utilityPotentialBySlice.get(slice).forEach(markovForInference::addPotential);
+        //If temporalVariable is a probability variable it does nothing
+//        utilityPotentialBySlice.get(slice).forEach(markovForInference::addPotential);
+        for (TablePotential tablePotential : utilityPotentialBySlice.get(slice)) {
+            markovForInference.addPotential(tablePotential, probNet);
+        }
+//        utilityPotentialBySlice.get(slice).stream().map(tablePotential ->  markovForInference.addPotential(tablePotential,probNet));
         if (!isUtility)
-        variablesToEliminate.remove(temporalVariableSlice);
+            variablesToEliminate.remove(temporalVariableSlice);
 
         EliminationHeuristic heuristic = heuristicFactory(markovForInference, new ArrayList<>(),
                 getPreResolutionEvidence().getVariables(), getConditioningVariables(),
@@ -454,16 +468,15 @@ public class MIDTemporalEvolution extends VariableElimination implements Tempora
         //Only unicriterion
         VariableEliminationCore variableEliminationCore = new VariableEliminationCore(markovForInference, heuristic, isUnicriterion);
         //What happens when slice <=firstSlice? It is ok for temporalVariable; but ByCriterion?
-        if (firstSlice<=slice) {
+        if (firstSlice <= slice) {
             if (isUtility) {
                 TablePotential posteriorUtility = variableEliminationCore.getUtility();
                 posteriorValues.put(temporalVariableSlice, posteriorUtility);
-                discountedPosteriorValues.put(temporalVariableSlice, applyDiscount(temporalVariableSlice,posteriorUtility));
             } else {
                 if (getPreResolutionEvidence().contains(temporalVariableSlice)) {
                     posteriorValues.put(temporalVariableSlice, createDeterministicPotential(temporalVariableSlice));
                 } else {
-                    posteriorValues.put(temporalVariableSlice, computePosteriorProbability(variableEliminationCore,temporalVariableSlice));
+                    posteriorValues.put(temporalVariableSlice, computePosteriorProbability(variableEliminationCore, temporalVariableSlice));
                 }
             }
         }
@@ -472,9 +485,10 @@ public class MIDTemporalEvolution extends VariableElimination implements Tempora
 
 
     /**
-     * Eliminates the variables corresponding to previousSlice from markovToEvaluate
+     * Eliminates the variables corresponding to <code>previousSlice</code>  from <code>markovToEvaluate</code>
+     *
      * @param markovToEvaluate Markov ProbNet whose variables are to be eliminated
-     * @param previousSlice slice whose probability variables are eliminated
+     * @param previousSlice    slice whose probability variables are eliminated
      * @return the Markov ProbNet without the previous slice variables
      */
     private ProbNet removePreviousSlice(ProbNet markovToEvaluate, int previousSlice) throws UnexpectedInferenceException {
@@ -492,8 +506,16 @@ public class MIDTemporalEvolution extends VariableElimination implements Tempora
         return variableEliminationCore.getMarkovDecisionNetwork();
     }
 
-
-    private void evaluate() throws UnexpectedInferenceException, NodeNotFoundException, NonProjectablePotentialException, WrongCriterionException, NormalizeNullVectorException {
+    /**
+     * Computes the temporal evaluation of a probabilistic/utility node or a list of utility nodes depending on
+     *
+     * @throws NodeNotFoundException            if @link{temporalVariable} doesn't belong to @link{probNet}
+     * @throws UnexpectedInferenceException     if the inference cannot be performed
+     * @throws NonProjectablePotentialException if a deterministic potential fails to be created
+     * @throws WrongCriterionException          if a deterministic potential fails to be created because the criterion is wrong
+     * @throws NormalizeNullVectorException     if a potential cannot be normalised
+     */
+    private void evaluate() throws NodeNotFoundException, UnexpectedInferenceException, NonProjectablePotentialException, WrongCriterionException, NormalizeNullVectorException {
 
         // First we evaluate the no temporal part of the network, for that we build a Markov network with atemporal
         // probability potentials.
@@ -501,7 +523,7 @@ public class MIDTemporalEvolution extends VariableElimination implements Tempora
         ProbNet markovToEvaluate = buildAtemporalAndFirstSlice();
 
         //Evaluate no temporal utilities corresponding to upfront values
-        if (isUtility){
+        if (isUtility) {
             evaluateAtemporalNetwork(markovToEvaluate);
         }
 
@@ -510,22 +532,25 @@ public class MIDTemporalEvolution extends VariableElimination implements Tempora
         for (int slice = 1; slice <= numSlices; slice++) {
             // Add probabilities of the new slice
             probabilityPotentialBySlice.get(slice).forEach(markovToEvaluate::addPotential);
-            evaluateSlice(slice,markovToEvaluate);
+            evaluateSlice(slice, markovToEvaluate);
             // Delete slice slice-1 part of the network;
             // Remove the probability variables of the previous slice (keeping always atemporal probabilities)
-            markovToEvaluate = removePreviousSlice(markovToEvaluate,slice -1);
+            markovToEvaluate = removePreviousSlice(markovToEvaluate, slice - 1);
+            //15/11/2022 - Progress monitor
+            synchronized (MIDTemporalEvolution.class) {
+                MIDTemporalEvolution.class.notifyAll();
             }
+            if (Thread.currentThread().isInterrupted())
+                return;
+            // end
         }
-
-
-
-
+    }
 
 
     /**
      * Forces unicriterion analysis independenly of multricriteria type
      */
-    public void forceUnicriterion(){
+    public void forceUnicriterion() {
         this.isUnicriterion = true;
         probNet.getInferenceOptions().getMultiCriteriaOptions().setMulticriteriaType(MulticriteriaOptions.Type.UNICRITERION);
 
@@ -534,15 +559,17 @@ public class MIDTemporalEvolution extends VariableElimination implements Tempora
     /**
      * Returns the first slice for which this variable exists (that is, the variable existence makes sense)
      * FIXME I don't know if there is a straightforward way to do this.
-     * @param temporalVariable Variable which first slice whe want to know
+     *
+     * @param temporalVariable @link{Variable} whose first slice whe want to know
      * @return the first slice for which this variable exists
+     * @throws NodeNotFoundException if @link{temporalVariable} doesn't belong to @link{probNet}
      */
     private int getFirstSlice(Variable temporalVariable, ProbNet probNet) throws NodeNotFoundException {
         int timeSlice = 0;
-        if (probNet.getNode(temporalVariable)==null){
-            throw  new NodeNotFoundException("Temporal node does not exist");
+        if (probNet.getNode(temporalVariable) == null) {
+            throw new NodeNotFoundException("Temporal node does not exist");
         }
-        while(true) {
+        while (true) {
             try {
                 probNet.getVariable(temporalVariable.getBaseName(), timeSlice);
                 return timeSlice;
@@ -553,101 +580,75 @@ public class MIDTemporalEvolution extends VariableElimination implements Tempora
     }
 
     /**
-     * Creates a deterministic TablePotential with variables [@code{variableOfInterest},@link{#conditioningDecision]} when @code{variableOfInterest} belongs to pre-resolution evidence.
-     * @param variableOfInterest variable whose temporal evolution is displayed.
+     * Creates a deterministic @link{TablePotential} with variables [@code{variableOfInterest},@link{#conditioningDecision]} when @code{variableOfInterest} belongs to pre-resolution evidence.
+     *
+     * @param variableOfInterest @link{Variable} whose temporal evolution is displayed.
      * @return a deterministic @link{TablePotential} with "1" value for the State belonging to pre-resolution evidence.
-     * @throws NonProjectablePotentialException
-     * @throws WrongCriterionException
+     * @throws NonProjectablePotentialException if a deterministic potential fails to be created
+     * @throws WrongCriterionException          if a deterministic potential fails to be created because the criterion is wrong
      */
-    private TablePotential createDeterministicPotential (Variable variableOfInterest) throws
-        NonProjectablePotentialException, WrongCriterionException {
-            // We have to create a potential for each variable of interest that belongs to the evidence
-            TablePotential probPotential;
+    private TablePotential createDeterministicPotential(Variable variableOfInterest) throws
+            NonProjectablePotentialException, WrongCriterionException {
+        // We have to create a potential for each variable of interest that belongs to the evidence
+        TablePotential probPotential;
 
-            DeltaPotential deltaPotential;
-            deltaPotential = new DeltaPotential(Collections.singletonList(variableOfInterest),
-                    PotentialRole.CONDITIONAL_PROBABILITY, new State(getPreResolutionEvidence().getFinding(variableOfInterest).getState()));
-            //It can be induced evidence from parents
-            probPotential =  (deltaPotential.tableProject(new EvidenceCase(), null).get(0));
-            if (conditioningDecision!=null) {
-                probPotential = (TablePotential) (probPotential).addVariable(conditioningDecision);
-            }
-            return probPotential;
+        DeltaPotential deltaPotential;
+        deltaPotential = new DeltaPotential(Collections.singletonList(variableOfInterest),
+                PotentialRole.CONDITIONAL_PROBABILITY, new State(getPreResolutionEvidence().getFinding(variableOfInterest).getState()));
+        //It can be induced evidence from parents
+        probPotential = (deltaPotential.tableProject(new EvidenceCase(), null).get(0));
+        if (conditioningDecision != null) {
+            probPotential = (TablePotential) (probPotential).addVariable(conditioningDecision);
         }
-
-
-
-
+        return probPotential;
+    }
 
 
     /**
      * Reorder variables to get P(TV|D) instead of P(D|TV). TV is a probability variable and D a decision one.
      * Adapted for testing from @link{VEPropagation} (lines 215-238); I have doubts about this code
      * TODO ask; comments are copied too
+     *
      * @param variableEliminationCore performs the variable elimination algorithm
-     * @param probabilityVariable variable whose temporal sequence values we want
-     * @return P(TV|D)
+     * @param probabilityVariable     variable whose temporal sequence values we want
+     * @return P(TV | D)
      * @throws NormalizeNullVectorException
      */
-        private TablePotential computePosteriorProbability (VariableEliminationCore variableEliminationCore, Variable
-        probabilityVariable) throws NormalizeNullVectorException {
-            // 13/10/2022 only one conditioning decision variable
-            TablePotential posteriorValue = variableEliminationCore.getProbability();
-
-            if (posteriorValue.getVariables().get(0) != probabilityVariable) {
-
-                // TODO - Comprobar este código
-                List<Variable> orderedVariables = new ArrayList<>(Arrays.asList(probabilityVariable, conditioningDecision));
-                posteriorValue = (TablePotential) posteriorValue.reorder(orderedVariables);
-            }
-            // TODO - Realizar la normalización condicionada
-            if (getConditioningVariables() == null || getConditioningVariables().isEmpty()) {
-                DiscretePotentialOperations.normalize(posteriorValue);
-            }
-            return posteriorValue;
+    private TablePotential computePosteriorProbability(VariableEliminationCore variableEliminationCore, Variable
+            probabilityVariable) throws NormalizeNullVectorException {
+        // 13/10/2022 only one conditioning decision variable
+        TablePotential posteriorValue = variableEliminationCore.getProbability();
+         //copied from org.openmarkov.inference.variableElimination.tasks.VEPropagation.InvokeVariableEliminationCore lines 220-236
+        if (posteriorValue.getVariables().get(0) != probabilityVariable) {
+            // TODO - Comprobar este código
+            List<Variable> orderedVariables = new ArrayList<>(Arrays.asList(probabilityVariable, conditioningDecision));
+            posteriorValue = (TablePotential) posteriorValue.reorder(orderedVariables);
         }
-
-    //copied from TemporalEvaluation
-
-    /**
-     * Returns no temporal results conditioned to @link{#conditioningDecision} after evaluating the network.
-     * @return @link{TablePotential} with the upfront values.
-     * @throws UnexpectedInferenceException
-     * @throws NotEvaluableNetworkException
-     * @throws NodeNotFoundException
-     * @throws NonProjectablePotentialException
-     * @throws NormalizeNullVectorException
-     * @throws WrongCriterionException
-     * @throws ImposedPoliciesException
-     */
-    public TablePotential getAtemporalUtility() throws UnexpectedInferenceException, NotEvaluableNetworkException, NodeNotFoundException, NonProjectablePotentialException, NormalizeNullVectorException, WrongCriterionException, ImposedPoliciesException {
-        if (atemporalUtility == null) {
-            resolve();
+        // TODO - Realizar la normalización condicionada
+        if (getConditioningVariables() == null || getConditioningVariables().isEmpty()) {
+            DiscretePotentialOperations.normalize(posteriorValue);
         }
-        return atemporalUtility;
+        //end copied
+        return posteriorValue;
     }
 
-    //End copied
-
 
     /**
-     * Scalates @code{utilityPotential}  according to  the time slice of @code{temporalVariable} and the decision criterion given by @link{#decisionCriterion}
-     * If @link{#decisionCriterion} is null then @code{utilityPotential} is returned
-     * TODO Move to TaskUtilities -->TemporalNetOperations?
-     * @param temporalVariable temporal variable whose @link{Criterion} and time slice is used to compute discoung
-     * @param utilityPotential TablePotential to which discount is applied
-     * @return @link{TablePotential} corresponding to discounted @code{utilityPotential}
+     * Computes discounting to the values of <code>utilityPotential</code> according to the @link{Criterion} of <code>temporalUtility</code>.
+     * @param temporalUtility Variable whose Criterion determines the discount rate
+     * @param utilityPotential TablePotential with the values to be discounted
+     * @return @link{TablePotential} with the discounted values
      */
-    private  TablePotential applyDiscount(Variable temporalVariable, TablePotential utilityPotential) {
-        if (decisionCriterion ==null) return utilityPotential;
+    private TablePotential applyDiscount(Variable temporalUtility, TablePotential utilityPotential) {
+
         double discount = CycleLength.getTemporalAdjustedDiscount(probNet.getCycleLength().getUnit(),
                 probNet.getCycleLength().getValue(), decisionCriterion.getDiscountUnit(),
                 decisionCriterion.getDiscount());
-            // Get the discount rate
-            double discountRate = 1.0 / (Math.pow((1.0 + discount), temporalVariable.getTimeSlice()));
-            TablePotential discountedPotential = new TablePotential( utilityPotential);
-            discountedPotential.scalePotential(discountRate);
-            return discountedPotential;
+        // Get the discount rate
+        double discountRate = 1.0 / (Math.pow((1.0 + discount), temporalUtility.getTimeSlice()));
+        TablePotential discountedPotential = new TablePotential(utilityPotential);
+        discountedPotential.scalePotential(discountRate);
+        return discountedPotential;
     }
 
     /**
@@ -659,6 +660,7 @@ public class MIDTemporalEvolution extends VariableElimination implements Tempora
 
     /**
      * Sets the decision criterion for computing the temporal evolution
+     *
      * @param decisionCriterion for computing the discounted values of the temporal evolution
      */
     public void setDecisionCriterion(Criterion decisionCriterion) {
@@ -666,7 +668,6 @@ public class MIDTemporalEvolution extends VariableElimination implements Tempora
     }
 
     //end cmyago
-
 
 
 }
