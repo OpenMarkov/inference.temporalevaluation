@@ -443,7 +443,7 @@ public class MIDTemporalEvolution extends VariableElimination implements Tempora
      */
     private void evaluateSlice(int slice, ProbNet markovToEvaluate) throws NodeNotFoundException, UnexpectedInferenceException, NonProjectablePotentialException, WrongCriterionException, NormalizeNullVectorException {
         ProbNet markovForInference = markovToEvaluate.copy();
-        //Do variables change? I want to say a variable is removed and another added or it is only changed?. Supposing they not change
+        //Do variables change? I want to say a variable is removed and another added or it is only changed?. Supposing they not change.
         List<Variable> variablesToEliminate = markovForInference.getChanceAndDecisionVariables();
         Variable temporalVariableSlice = null;
         if ((aggregatedUtilities != null)) {
