@@ -10,12 +10,5 @@
     </parent>
 
     <artifactId>org.openmarkov.inference.temporalevaluation</artifactId>
-    <dependencies>
-        <dependency>
-            <groupId>org.openmarkov</groupId>
-            <artifactId>org.openmarkov.inference.variableElimination</artifactId>
-            <version>0.3.0-SNAPSHOT</version>
-        </dependency>
-    </dependencies>
-
+    <version>0.3.0-SNAPSHOT</version>
 </project>
